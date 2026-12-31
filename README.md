@@ -2,8 +2,6 @@
 
 A NIP-85 Trusted Assertions Provider that computes and serves real-time user and event metrics for Nostr.
 
-**Live instance:** `wss://nip85.uid.ovh`
-
 ## What it does
 
 Cipolin is a Nostr relay that generates on-demand metrics assertions:
