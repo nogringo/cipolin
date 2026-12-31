@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="turbo-root" content="/cipolin">
-    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.852051976731">
+    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.852053847803">
 
     <!-- See retype.com -->
     <meta name="generator" content="Retype 4.6.0">
@@ -38,12 +38,12 @@
 
     <script data-cfasync="false">(function(){var cl=document.documentElement.classList,ls=localStorage.getItem("retype_scheme"),hd=cl.contains("dark"),hl=cl.contains("light"),wm=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;if(ls==="dark"||(!ls&&wm&&!hd&&!hl)){cl.remove("light");cl.add("dark")}else if(ls==="light"||(!ls&&!wm&&!hd&&!hl)){cl.remove("dark");cl.add("light")}})();</script>
 
-    <link href="../../resources/css/retype.css?v=4.6.0.852051976731" rel="stylesheet">
+    <link href="../../resources/css/retype.css?v=4.6.0.852053847803" rel="stylesheet">
 
-    <script data-cfasync="false" src="../../resources/js/config.js?v=4.6.0.852051976731" data-turbo-eval="false" defer></script>
+    <script data-cfasync="false" src="../../resources/js/config.js?v=4.6.0.852053847803" data-turbo-eval="false" defer></script>
     <script data-cfasync="false" src="../../resources/js/retype.js?v=4.6.0" data-turbo-eval="false" defer></script>
-    <script id="lunr-js" data-cfasync="false" src="../../resources/js/lunr.js?v=4.6.0.852051976731" data-turbo-eval="false" defer></script>
-    <script id="prism-js" data-cfasync="false" src="../../resources/js/prism.js?v=4.6.0.852051976731" defer></script>
+    <script id="lunr-js" data-cfasync="false" src="../../resources/js/lunr.js?v=4.6.0.852053847803" data-turbo-eval="false" defer></script>
+    <script id="prism-js" data-cfasync="false" src="../../resources/js/prism.js?v=4.6.0.852053847803" defer></script>
 </head>
 <body>
     <div id="retype-app" class="relative text-base antialiased text-base-text bg-base-bg font-body">
@@ -166,7 +166,9 @@
 <div id="1-configure-environment-code-2" class="codeblock-wrapper"><doc-codeblock>
 <pre translate="no" class="language-bash"><code v-pre class="language-bash">NIP85_MASTER_KEY=&lt;hex-private-key&gt;
 PORT=3334
+RELAY_URL=wss://cipolin.example.com
 STORAGE_RELAYS=wss://my-storage-0.relay.example,wss://my-storage-1.relay.example #storage relays store the final computed assertion events
+FALLBACK_RELAYS=wss://relay.ditto.pub,wss://relay.primal.net,wss://nostr.wine,wss://relay.damus.io
 DB_PATH=./data/cipolin.db
 FETCH_TTL_SECONDS=60
 FETCH_TIMEOUT_SECONDS=30
@@ -186,7 +188,10 @@ REQUEST_POLICY_FAIL_OPEN=false</code></pre>
 <p>Notes:</p>
 <ul>
 <li><code translate="no" v-pre>NEO4J_PASSWORD</code> is required. Cipolin exits if it is missing.</li>
-<li>If <code translate="no" v-pre>NIP85_MASTER_KEY</code> is empty, Cipolin generates a temporary key on boot.</li>
+<li>Generate your own <code translate="no" v-pre>NIP85_MASTER_KEY</code> with <code translate="no" v-pre>openssl rand -hex 32</code> and keep it secret. If it is empty, Cipolin generates a temporary key on every boot, so the metric public keys change each time.</li>
+<li>Earlier versions of <code translate="no" v-pre>.env.example</code> contained a real key. It is public, so Cipolin refuses to start with it. Replacing it changes your metric public keys: users who list the old ones in their kind 10040 event must update it.</li>
+<li><code translate="no" v-pre>RELAY_URL</code> is the public URL of the relay. NIP-42 AUTH events must name it, so set it to the URL that clients connect to. If it is empty, AUTH events must name the URL of the request.</li>
+<li><code translate="no" v-pre>FALLBACK_RELAYS</code> is used when the storage relays have no popular relay list or no NIP-65 list for a user. If it is empty, Cipolin uses the list above.</li>
 </ul>
 <p>Optional request policy plugin example:</p>
 <div id="1-configure-environment-code-3" class="codeblock-wrapper"><doc-codeblock>
