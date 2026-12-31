@@ -60,12 +60,17 @@ func GetPopularRelays(ctx context.Context, storageRelays, fallbackRelays []strin
 
 // GetUserNIP65Relays fetches a user's relay list from storage relays
 func GetUserNIP65Relays(ctx context.Context, storageRelays, fallbackRelays []string, pubkey string) ([]string, error) {
+	author, err := nostr.PubKeyFromHex(pubkey)
+	if err != nil {
+		return fallbackRelays, err
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
 	filter := nostr.Filter{
 		Kinds:   []nostr.Kind{nostr.Kind(10002)},
-		Authors: []nostr.PubKey{nostr.MustPubKeyFromHex(pubkey)},
+		Authors: []nostr.PubKey{author},
 		Limit:   1,
 	}
 

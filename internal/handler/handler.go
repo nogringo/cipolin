@@ -78,17 +78,34 @@ func (h *Handler) HandleNIP85QueryQueryStored(ctx context.Context, filter nostr.
 		}
 		log.Printf("[handler] Requested author pubkeys: %v", requestedAuthors)
 
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		// A refused event ends the whole request: calling yield again would panic.
+		emit := func(evt nostr.Event) bool {
+			if ctx.Err() != nil {
+				return false
+			}
+			if !yield(evt) {
+				cancel()
+				return false
+			}
+			return true
+		}
+
 		for _, kind := range filter.Kinds {
 			for _, subject := range dTags {
+				if ctx.Err() != nil {
+					return
+				}
 				log.Printf("[handler] Processing NIP-85 kind=%d subject=%s", kind, truncateSubject(subject))
 				switch kind {
 				case KindUserAssertion:
 					// Use streaming/lazy loading for user assertions
-					h.streamUserAssertions(ctx, subject, requestedAuthors, yield)
+					h.streamUserAssertions(ctx, subject, requestedAuthors, emit)
 				case KindEventAssertion:
-					h.streamEventAssertions(ctx, subject, requestedAuthors, yield)
+					h.streamEventAssertions(ctx, subject, requestedAuthors, emit)
 				case KindAddressAssertion:
-					h.streamAddressAssertions(ctx, subject, requestedAuthors, yield)
+					h.streamAddressAssertions(ctx, subject, requestedAuthors, emit)
 				}
 			}
 		}
@@ -195,8 +212,8 @@ func (h *Handler) getRequestedMetrics(kind string, requestedAuthors map[string]b
 
 // streamUserAssertions streams user assertions with lazy loading
 func (h *Handler) streamUserAssertions(ctx context.Context, pubkey string, requestedAuthors map[string]bool, yield func(nostr.Event) bool) {
-	if len(pubkey) != 64 {
-		log.Printf("[handler] Invalid user subject length %d for pubkey=%s", len(pubkey), truncateSubject(pubkey))
+	if _, err := nostr.PubKeyFromHex(pubkey); err != nil {
+		log.Printf("[handler] Invalid user subject %s", truncateSubject(pubkey))
 		return
 	}
 
@@ -411,8 +428,8 @@ func (h *Handler) generateUserAssertions(ctx context.Context, pubkey string, req
 
 // streamEventAssertions streams event assertions with lazy loading
 func (h *Handler) streamEventAssertions(ctx context.Context, eventID string, requestedAuthors map[string]bool, yield func(nostr.Event) bool) {
-	if len(eventID) != 64 {
-		log.Printf("[handler] Invalid event subject length %d for id=%s", len(eventID), truncateSubject(eventID))
+	if _, err := nostr.IDFromHex(eventID); err != nil {
+		log.Printf("[handler] Invalid event subject %s", truncateSubject(eventID))
 		return
 	}
 
