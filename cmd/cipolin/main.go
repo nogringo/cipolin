@@ -25,6 +25,9 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// Shipped in .env.example until 2026-12-31, so anyone can sign with it.
+const publicExampleKey = "caabaa4014206a347350469872a71ef72812b6def6462be3431e155ce2cdf29f"
+
 // Config holds application configuration
 type Config struct {
 	MasterKey             string
@@ -198,6 +201,9 @@ func main() {
 
 	// Load or generate master key
 	masterKey := config.MasterKey
+	if masterKey == publicExampleKey {
+		log.Fatal("The master key is the old example value from .env.example, which is public: anyone can sign with it. Set NIP85_MASTER_KEY to a new key, for example from: openssl rand -hex 32")
+	}
 	if masterKey == "" {
 		sk := nostr.Generate()
 		masterKey = sk.Hex()

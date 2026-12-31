@@ -49,7 +49,8 @@ REQUEST_POLICY_FAIL_OPEN=false
 Notes:
 
 - `NEO4J_PASSWORD` is required. Cipolin exits if it is missing.
-- If `NIP85_MASTER_KEY` is empty, Cipolin generates a temporary key on boot.
+- Generate your own `NIP85_MASTER_KEY` with `openssl rand -hex 32` and keep it secret. If it is empty, Cipolin generates a temporary key on every boot, so the metric public keys change each time.
+- Earlier versions of `.env.example` contained a real key. It is public, so Cipolin refuses to start with it. Replacing it changes your metric public keys: users who list the old ones in their kind 10040 event must update it.
 - `FALLBACK_RELAYS` is used when the storage relays have no popular relay list or no NIP-65 list for a user. If it is empty, Cipolin uses the list above.
 
 Optional request policy plugin example:
