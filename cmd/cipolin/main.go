@@ -30,6 +30,7 @@ type Config struct {
 	MasterKey             string
 	Port                  string
 	StorageRelays         []string
+	FallbackRelays        []string
 	DBPath                string
 	FetchTTL              time.Duration
 	FetchTimeout          time.Duration
@@ -144,6 +145,17 @@ func loadConfig() Config {
 		}
 	}
 
+	// Parse fallback relays
+	cfg.FallbackRelays = splitRelays(os.Getenv("FALLBACK_RELAYS"))
+	if len(cfg.FallbackRelays) == 0 {
+		cfg.FallbackRelays = []string{
+			"wss://relay.ditto.pub",
+			"wss://relay.primal.net",
+			"wss://nostr.wine",
+			"wss://relay.damus.io",
+		}
+	}
+
 	return cfg
 }
 
@@ -238,8 +250,8 @@ func main() {
 	}
 	defer graphRank.Close(context.Background())
 
-	syncer := relay.NewSyncer(eventFetcher, db, config.StorageRelays, graphRank, graphRank)
-	h := handler.NewHandler(syncer, db, config.StorageRelays, keyManager, graphRank)
+	syncer := relay.NewSyncer(eventFetcher, db, config.StorageRelays, config.FallbackRelays, graphRank, graphRank)
+	h := handler.NewHandler(syncer, db, config.StorageRelays, config.FallbackRelays, keyManager, graphRank)
 
 	// Create relay
 	r := khatru.NewRelay()
@@ -368,6 +380,7 @@ func main() {
 	log.Printf("Starting NIP-85 relay on :%s", config.Port)
 	log.Printf("Public relay URL: %s", config.RelayURL)
 	log.Printf("Storage relays: %v", config.StorageRelays)
+	log.Printf("Fallback relays: %v", config.FallbackRelays)
 	log.Printf("Neo4j: %s (db=%s, rank cache ttl=%v)", config.Neo4jURI, config.Neo4jDatabase, config.RankCacheTTL)
 	log.Printf("NIP-42 required for REQ/COUNT: %t", config.EnableNIP42Auth)
 	if config.RequestPolicyPlugin != "" {

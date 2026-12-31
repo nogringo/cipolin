@@ -28,6 +28,7 @@ Important variables:
 NIP85_MASTER_KEY=<hex-private-key>
 PORT=3334
 STORAGE_RELAYS=wss://my-storage-0.relay.example,wss://my-storage-1.relay.example #storage relays store the final computed assertion events
+FALLBACK_RELAYS=wss://relay.ditto.pub,wss://relay.primal.net,wss://nostr.wine,wss://relay.damus.io
 DB_PATH=./data/cipolin.db
 FETCH_TTL_SECONDS=60
 FETCH_TIMEOUT_SECONDS=30
@@ -49,6 +50,7 @@ Notes:
 
 - `NEO4J_PASSWORD` is required. Cipolin exits if it is missing.
 - If `NIP85_MASTER_KEY` is empty, Cipolin generates a temporary key on boot.
+- `FALLBACK_RELAYS` is used when the storage relays have no popular relay list or no NIP-65 list for a user. If it is empty, Cipolin uses the list above.
 
 Optional request policy plugin example:
 

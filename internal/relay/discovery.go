@@ -10,7 +10,7 @@ import (
 )
 
 // GetPopularRelays fetches popular online relays from Breccia's kind 6301 events
-func GetPopularRelays(ctx context.Context, storageRelays []string) ([]string, error) {
+func GetPopularRelays(ctx context.Context, storageRelays, fallbackRelays []string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -54,17 +54,12 @@ func GetPopularRelays(ctx context.Context, storageRelays []string) ([]string, er
 		}
 	}
 
-	// Fallback to default relays
 	log.Printf("[breccia] Using fallback relays")
-	return []string{
-		"wss://relay.damus.io",
-		"wss://nos.lol",
-		"wss://relay.nostr.band",
-	}, nil
+	return fallbackRelays, nil
 }
 
 // GetUserNIP65Relays fetches a user's relay list from storage relays
-func GetUserNIP65Relays(ctx context.Context, storageRelays []string, pubkey string) ([]string, error) {
+func GetUserNIP65Relays(ctx context.Context, storageRelays, fallbackRelays []string, pubkey string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -105,14 +100,7 @@ func GetUserNIP65Relays(ctx context.Context, storageRelays []string, pubkey stri
 		}
 	}
 
-	// Fallback to default relays
-	return []string{
-		"wss://relay.damus.io",
-		"wss://nos.lol",
-		"wss://relay.nostr.band",
-		"wss://nostr.wine",
-		"wss://relay.primal.net",
-	}, nil
+	return fallbackRelays, nil
 }
 
 // MergeRelays combines two relay lists into a unique set

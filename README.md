@@ -72,6 +72,9 @@ PORT=3334
 # Storage relays for fetching/publishing (comma-separated)
 STORAGE_RELAYS=wss://relay1.example.com,wss://relay2.example.com
 
+# Relays used when the storage relays have no popular relay list or no NIP-65 list for a user (comma-separated)
+FALLBACK_RELAYS=wss://relay.ditto.pub,wss://relay.primal.net,wss://nostr.wine,wss://relay.damus.io
+
 # Local database path
 DB_PATH=./data/cipolin.db
 

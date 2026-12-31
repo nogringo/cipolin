@@ -37,21 +37,23 @@ type RankCacheInvalidator interface {
 
 // Syncer handles event synchronization
 type Syncer struct {
-	fetcher       *fetcher.EventFetcher
-	db            EventStore
-	storageRelays []string
-	graphIngestor GraphIngestor
-	rankCache     RankCacheInvalidator
+	fetcher        *fetcher.EventFetcher
+	db             EventStore
+	storageRelays  []string
+	fallbackRelays []string
+	graphIngestor  GraphIngestor
+	rankCache      RankCacheInvalidator
 }
 
 // NewSyncer creates a new event syncer
-func NewSyncer(f *fetcher.EventFetcher, db EventStore, storageRelays []string, graphIngestor GraphIngestor, rankCache RankCacheInvalidator) *Syncer {
+func NewSyncer(f *fetcher.EventFetcher, db EventStore, storageRelays, fallbackRelays []string, graphIngestor GraphIngestor, rankCache RankCacheInvalidator) *Syncer {
 	return &Syncer{
-		fetcher:       f,
-		db:            db,
-		storageRelays: storageRelays,
-		graphIngestor: graphIngestor,
-		rankCache:     rankCache,
+		fetcher:        f,
+		db:             db,
+		storageRelays:  storageRelays,
+		fallbackRelays: fallbackRelays,
+		graphIngestor:  graphIngestor,
+		rankCache:      rankCache,
 	}
 }
 
@@ -91,7 +93,7 @@ func (s *Syncer) SyncUserEvents(ctx context.Context, pubkey string, userRelays [
 	}
 
 	// Reports should be fetched from popular relays + user relays
-	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 	reportRelays := MergeRelays(popularRelays, userRelays)
 	reportFilters := []nostr.Filter{
 		{Authors: []nostr.PubKey{nostr.MustPubKeyFromHex(pubkey)}, Kinds: []nostr.Kind{1984}}, // Reports sent
@@ -221,7 +223,7 @@ func (s *Syncer) SyncUserEventsAsync(ctx context.Context, pubkey string, userRel
 		if len(reportFilters) > 0 {
 			go func() {
 				defer wg.Done()
-				popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+				popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 				reportRelays := MergeRelays(popularRelays, userRelays)
 				results := s.fetcher.FetchAllContinuously(ctx, reportRelays, reportFilters, fetcher.FetchBackward, deadline, onEvent)
 				if ctx.Err() == nil {
@@ -267,7 +269,7 @@ func (s *Syncer) SyncEventInteractionsAsync(ctx context.Context, eventID string)
 			{Kinds: []nostr.Kind{9321}, Tags: nostr.TagMap{"e": []string{eventID}}}, // Nutzaps
 		}
 
-		popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+		popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 		authorRelays := s.getEventAuthorRelays(ctx, eventID, popularRelays)
 		relays := MergeRelays(popularRelays, authorRelays)
 
@@ -318,7 +320,7 @@ func (s *Syncer) SyncAddressInteractionsAsync(ctx context.Context, address strin
 			{Kinds: []nostr.Kind{9321}, Tags: nostr.TagMap{"a": []string{address}}},  // Nutzaps
 		}
 
-		popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+		popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 		authorRelays := s.getAddressAuthorRelays(ctx, address)
 		relays := MergeRelays(popularRelays, authorRelays)
 
@@ -358,7 +360,7 @@ func (s *Syncer) SyncEventInteractions(ctx context.Context, eventID string) erro
 		{Kinds: []nostr.Kind{9321}, Tags: nostr.TagMap{"e": []string{eventID}}}, // Nutzaps
 	}
 
-	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 
 	// Try to get the event author's relays
 	authorRelays := s.getEventAuthorRelays(ctx, eventID, popularRelays)
@@ -388,7 +390,7 @@ func (s *Syncer) SyncAddressInteractions(ctx context.Context, address string) er
 		{Kinds: []nostr.Kind{9321}, Tags: nostr.TagMap{"a": []string{address}}},  // Nutzaps
 	}
 
-	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays)
+	popularRelays, _ := GetPopularRelays(ctx, s.storageRelays, s.fallbackRelays)
 
 	// Extract author pubkey from address (format: kind:pubkey:d-tag)
 	authorRelays := s.getAddressAuthorRelays(ctx, address)
@@ -437,7 +439,7 @@ func (s *Syncer) getAddressAuthorRelays(ctx context.Context, address string) []s
 		return nil
 	}
 
-	relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, pubkey)
+	relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, s.fallbackRelays, pubkey)
 	return relays
 }
 
@@ -446,7 +448,7 @@ func (s *Syncer) getEventAuthorRelays(ctx context.Context, eventID string, fallb
 	// First try local DB
 	filter := nostr.Filter{IDs: []nostr.ID{nostr.MustIDFromHex(eventID)}}
 	for event := range s.db.QueryEvents(filter, 1) {
-		relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, event.PubKey.Hex())
+		relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, s.fallbackRelays, event.PubKey.Hex())
 		return relays
 	}
 
@@ -467,7 +469,7 @@ func (s *Syncer) getEventAuthorRelays(ctx context.Context, eventID string, fallb
 			continue
 		}
 
-		relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, events[0].PubKey.Hex())
+		relays, _ := GetUserNIP65Relays(ctx, s.storageRelays, s.fallbackRelays, events[0].PubKey.Hex())
 		return relays
 	}
 

@@ -34,21 +34,23 @@ const (
 
 // Handler handles NIP-85 assertion requests
 type Handler struct {
-	syncer        *relay.Syncer
-	db            metrics.EventStore
-	storageRelays []string
-	keyManager    *keys.MetricKeyManager
-	rankProvider  metrics.UserRankProvider
+	syncer         *relay.Syncer
+	db             metrics.EventStore
+	storageRelays  []string
+	fallbackRelays []string
+	keyManager     *keys.MetricKeyManager
+	rankProvider   metrics.UserRankProvider
 }
 
 // NewHandler creates a new NIP-85 handler
-func NewHandler(syncer *relay.Syncer, db metrics.EventStore, storageRelays []string, keyManager *keys.MetricKeyManager, rankProvider metrics.UserRankProvider) *Handler {
+func NewHandler(syncer *relay.Syncer, db metrics.EventStore, storageRelays, fallbackRelays []string, keyManager *keys.MetricKeyManager, rankProvider metrics.UserRankProvider) *Handler {
 	return &Handler{
-		syncer:        syncer,
-		db:            db,
-		storageRelays: storageRelays,
-		keyManager:    keyManager,
-		rankProvider:  rankProvider,
+		syncer:         syncer,
+		db:             db,
+		storageRelays:  storageRelays,
+		fallbackRelays: fallbackRelays,
+		keyManager:     keyManager,
+		rankProvider:   rankProvider,
 	}
 }
 
@@ -205,7 +207,7 @@ func (h *Handler) streamUserAssertions(ctx context.Context, pubkey string, reque
 	log.Printf("[handler] Starting lazy load for user %s (metrics: %v, filterType: %d)", pubkey[:16]+"...", requestedMetrics, filterType)
 
 	// Get user's NIP-65 relays
-	userRelays, err := relay.GetUserNIP65Relays(ctx, h.storageRelays, pubkey)
+	userRelays, err := relay.GetUserNIP65Relays(ctx, h.storageRelays, h.fallbackRelays, pubkey)
 	if err != nil {
 		log.Printf("[handler] Failed to get NIP-65 relays: %v", err)
 	}
@@ -322,7 +324,7 @@ func (h *Handler) generateUserAssertions(ctx context.Context, pubkey string, req
 	log.Printf("[handler] Generating user assertions for %s", pubkey[:16]+"...")
 
 	// Get user's NIP-65 relays
-	userRelays, err := relay.GetUserNIP65Relays(ctx, h.storageRelays, pubkey)
+	userRelays, err := relay.GetUserNIP65Relays(ctx, h.storageRelays, h.fallbackRelays, pubkey)
 	if err != nil {
 		log.Printf("[handler] Failed to get NIP-65 relays: %v", err)
 	}
