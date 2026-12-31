@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"iter"
 	"log"
 	"net/http"
 	"os"
@@ -17,11 +16,11 @@ import (
 	"cipolin/internal/metrics"
 	"cipolin/internal/relay"
 	"cipolin/internal/requestpolicy"
+	"cipolin/internal/server"
 
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/eventstore/boltdb"
-	"fiatjaf.com/nostr/khatru"
-	"fiatjaf.com/nostr/khatru/policies"
+	"fiatjaf.com/nostr/nip11"
 	"github.com/joho/godotenv"
 )
 
@@ -259,14 +258,6 @@ func main() {
 	syncer := relay.NewSyncer(eventFetcher, db, config.StorageRelays, config.FallbackRelays, graphRank, graphRank)
 	h := handler.NewHandler(syncer, db, config.StorageRelays, config.FallbackRelays, keyManager, graphRank)
 
-	// Create relay
-	r := khatru.NewRelay()
-	r.Info.Name = "NIP-85 Trusted Assertions Provider"
-	r.Info.Description = "On-demand computation of user and event metrics with per-metric signing keys"
-	pubKey := nostr.MustPubKeyFromHex(keyManager.GetPubKey("30382", "rank"))
-	r.Info.PubKey = &pubKey // Use rank pubkey as relay identity
-	r.Info.SupportedNIPs = []any{11, 42, 85}
-
 	var requestPlugin *requestpolicy.PluginEngine
 	if config.RequestPolicyPlugin != "" {
 		requestPlugin = requestpolicy.NewPluginEngine(requestpolicy.Config{
@@ -277,77 +268,40 @@ func main() {
 		defer requestPlugin.Close()
 	}
 
-	requestPolicies := make([]func(context.Context, nostr.Filter) (bool, string), 0, 2)
-	countPolicies := make([]func(context.Context, nostr.Filter) (bool, string), 0, 2)
-
-	if config.EnableNIP42Auth {
-		requestPolicies = append(requestPolicies, policies.MustAuth)
-		countPolicies = append(countPolicies, policies.MustAuth)
-	}
-
-	if requestPlugin != nil {
-		requestPolicies = append(requestPolicies, func(ctx context.Context, filter nostr.Filter) (bool, string) {
-			return requestPlugin.EvaluateRequest(ctx, filter, "REQ")
-		})
-		countPolicies = append(countPolicies, func(ctx context.Context, filter nostr.Filter) (bool, string) {
-			return requestPlugin.EvaluateRequest(ctx, filter, "COUNT")
-		})
-	}
-
-	if len(requestPolicies) > 0 {
-		r.OnRequest = policies.SeqRequest(requestPolicies...)
-	}
-
-	if len(countPolicies) > 0 {
-		r.OnCount = policies.SeqRequest(countPolicies...)
-	}
-
-	// Use eventstore for storage
-	r.UseEventstore(db, 10_000_000)
-
-	// Compose event validation policies using SeqEvent
-	r.OnEvent = policies.SeqEvent(
-		policies.PreventTimestampsInThePast(24*time.Hour),
-		policies.PreventTimestampsInTheFuture(2*time.Hour),
-	)
-
-	// Setup query handlers - order matters!
-	// 1. NIP-85 handler (generates fresh assertions on-demand)
-	// 2. Wrapper that skips NIP-85 kinds for regular DB queries
-	originalQueryStored := r.QueryStored
-	r.QueryStored = func(ctx context.Context, filter nostr.Filter) iter.Seq[nostr.Event] {
-		// Chain: NIP-85 handler first, then skip wrapper, then original
-		return func(yield func(nostr.Event) bool) {
-			// First: NIP-85 handler
-			for evt := range h.HandleNIP85QueryQueryStored(ctx, filter) {
-				if !yield(evt) {
-					return
+	// Create relay
+	pubKey := nostr.MustPubKeyFromHex(keyManager.GetPubKey("30382", "rank"))
+	srv := server.New(server.Config{
+		Info: nip11.RelayInformationDocument{
+			Name:          "NIP-85 Trusted Assertions Provider",
+			Description:   "On-demand computation of user and event metrics with per-metric signing keys",
+			PubKey:        &pubKey, // Use rank pubkey as relay identity
+			SupportedNIPs: []any{1, 9, 11, 40, 42, 45, 70, 77, 85},
+			Software:      "https://github.com/nogringo/cipolin",
+		},
+		Store:     db,
+		URL:       os.Getenv("RELAY_URL"), // not config.RelayURL, whose default would refuse every AUTH
+		Compute:   h.HandleNIP85QueryQueryStored,
+		SkipStore: func(filter nostr.Filter) bool { return handler.IsOnlyNIP85Kinds(filter.Kinds) },
+		Reject: func(ctx context.Context, filter nostr.Filter, requestType string) (bool, string) {
+			if config.EnableNIP42Auth {
+				if _, ok := server.AuthedPubKey(ctx); !ok {
+					return true, "auth-required: all requests must be authenticated"
 				}
 			}
-			// Skip if only querying NIP-85 kinds
-			if handler.IsOnlyNIP85Kinds(filter.Kinds) {
-				return
+			if requestPlugin != nil {
+				return requestPlugin.EvaluateRequest(ctx, filter, requestType)
 			}
-			// Then: original eventstore queries
-			for evt := range originalQueryStored(ctx, filter) {
-				if !yield(evt) {
-					return
-				}
-			}
-		}
-	}
+			return false, ""
+		},
+	})
+	go srv.PurgeExpired(context.Background())
 
-	// Enable negentropy support
-	r.Negentropy = true
-
-	// Setup HTTP routes using the relay's router
+	// Setup HTTP routes
 	mux := http.NewServeMux()
 
-	// Delegate to khatru's built-in HTTP handler (WebSocket support)
 	mux.HandleFunc("/", func(w http.ResponseWriter, req *http.Request) {
-		// Let Khatru handle WebSocket upgrades
-		if req.Header.Get("Upgrade") == "websocket" {
-			r.ServeHTTP(w, req)
+		if srv.Handles(req) {
+			srv.ServeHTTP(w, req)
 			return
 		}
 
@@ -394,7 +348,7 @@ func main() {
 	}
 	log.Printf("Endpoints: / (relay), /keys (metric pubkeys)")
 
-	if err := http.ListenAndServe(":"+config.Port, r); err != nil {
+	if err := http.ListenAndServe(":"+config.Port, mux); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
 	}
 }

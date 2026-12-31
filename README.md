@@ -69,6 +69,9 @@ NIP85_PRIVATE_KEY=
 # Relay port
 PORT=3334
 
+# Public URL of this relay, for kind 10040 tags and NIP-42 AUTH (if empty, AUTH uses the URL of the request)
+RELAY_URL=
+
 # Storage relays for fetching/publishing (comma-separated)
 STORAGE_RELAYS=wss://relay1.example.com,wss://relay2.example.com
 

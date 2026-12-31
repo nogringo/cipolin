@@ -16,8 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"cipolin/internal/server"
+
 	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/khatru"
 )
 
 const (
@@ -157,7 +158,7 @@ func (p *PluginEngine) buildInputMessage(ctx context.Context, filter nostr.Filte
 		RequestType: requestType,
 	}
 
-	if authed, ok := khatru.GetAuthed(ctx); ok {
+	if authed, ok := server.AuthedPubKey(ctx); ok {
 		authedHex := authed.Hex()
 		msg.Authed = &authedHex
 	}
@@ -166,7 +167,7 @@ func (p *PluginEngine) buildInputMessage(ctx context.Context, filter nostr.Filte
 }
 
 func sourceFromContext(ctx context.Context) (string, string) {
-	ip := khatru.GetIP(ctx)
+	ip := server.ClientIP(ctx)
 	if ip == "" {
 		return "Unknown", ""
 	}

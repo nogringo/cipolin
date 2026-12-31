@@ -11,7 +11,7 @@ Cipolin is a Nostr relay that intercepts NIP-85 metric queries, computes asserti
 
 ## At A Glance
 
-- Relay server (`khatru`) with WebSocket endpoint on `/`
+- Relay server (`internal/server`) with WebSocket endpoint on `/`
 - NIP-85 query handler for kinds `30382`, `30383`, `30384`
 - Async syncer and fetcher with cursor + TTL deduplication
 - Local event store (BoltDB)

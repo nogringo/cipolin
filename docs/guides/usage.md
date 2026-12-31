@@ -70,7 +70,7 @@ curl -s http://localhost:3334/keys | jq '.pubkeys'
 Then request only one metric by author filter:
 
 ```bash
-RANK_PUBKEY=$(curl -s http://localhost:3334/keys | jq -r '.pubkeys.rank')
+RANK_PUBKEY=$(curl -s http://localhost:3334/keys | jq -r '.pubkeys["30382:rank"]')
 nak req -k 30382 -d "$PUBKEY" -a "$RANK_PUBKEY" "$RELAY"
 ```
 
